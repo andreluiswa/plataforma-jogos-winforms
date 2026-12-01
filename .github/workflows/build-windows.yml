@@ -1,0 +1,18 @@
+name: Compilar WinForms no Windows
+on:
+  push:
+  pull_request:
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Instalar .NET 11
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+      - name: Restaurar pacotes
+        run: dotnet restore PlataformaJogos.sln
+      - name: Compilar
+        run: dotnet build PlataformaJogos.sln -c Release --no-restore
