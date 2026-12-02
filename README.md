@@ -1,71 +1,84 @@
-# Plataforma de Jogos — WinForms + Entity Framework Core 11
+# Plataforma de Jogos — WinForms + API ASP.NET Core + EF Core 11
 
-Projeto acadêmico em **C# / .NET 11**, criado no **Windows Forms** com persistência **SQLite** por **Entity Framework Core 11**. Inspirado no catálogo e na biblioteca de jogos da Steam, sem download ou execução real de títulos.
+Projeto acadêmico em **C# / .NET 11**, inspirado na Steam, com catálogo de jogos, filtros, biblioteca pessoal e **execução simulada**. Criado para a P2, demonstrando Repository, Service, injeção de dependências, `async/await`, ORM e relacionamentos 1:N e N:M.
 
-**Objetivo da P2:** implementar e explicar o padrão Repository, injeção de dependências, `async/await` e relacionamentos **1:N** e **N:M**.
+## Dois projetos na mesma solução
 
-> **Nota:** a aplicação é WinForms, não uma API ASP.NET Core. O Form substitui a camada de apresentação HTTP. As camadas Service, Repository e EF Core seguem a abordagem da [API de estudos v3](https://github.com/navarrowebapi/Aula01_API/tree/v3-camada-servico).
-
-## Como executar no Visual Studio
-
-Pré-requisitos: **Windows**, **Visual Studio 2026 (18+)** com a carga de trabalho **Desenvolvimento para desktop com .NET** e **SDK .NET 11**.
-
-1. Clone o repositório com `git clone https://github.com/andreluiswa/plataforma-jogos-winforms.git` ou use **Code → Download ZIP**.
-2. Abra o arquivo `PlataformaJogos.sln` no Visual Studio.
-3. Aguarde a restauração das dependências NuGet.
-4. Defina `PlataformaJogos.WinForms` como projeto de inicialização e pressione **F5**.
-
-Alternativamente, execute `VALIDAR_COMPILACAO.bat` para compilar ou `INICIAR_PLATAFORMA.bat` para compilar e abrir o programa.
-
-A aplicação usa `Database.Migrate()` no `Program.cs` para aplicar a migration inicial e criar as tabelas no primeiro uso. O `DadosIniciais` insere cinco jogos e dois usuários de teste caso o banco esteja vazio.
-
-**Banco local:** `%LOCALAPPDATA%\PlataformaJogos\plataforma-jogos.db`. Não envie esse arquivo ao GitHub.
-
-## Funcionalidades
-
-- **Catálogo:** pesquisar títulos, filtrar por categoria e visualizar detalhes.
-- **Biblioteca pessoal:** selecionar um usuário, adicionar e remover jogos, impedindo duplicações.
-- **Jogar (simulado):** registra data e hora do último acesso sem abrir um jogo real.
-- **Administração:** cadastrar categorias e usuários de teste, cadastrar/editar/desativar jogos.
-- **Persistência:** EF Core 11 + SQLite com migrations.
-
-## Organização do projeto
-
-| Pasta | Responsabilidade |
+| Projeto | Propósito |
 |---|---|
-| `Models/` | Entidades `Jogo`, `Categoria`, `Usuario` e `BibliotecaItem` |
-| `DTOs/` | Modelos de entrada e saída utilizados pela interface |
-| `Data/` | `AppDbContext`, configuração SQLite, migrations e dados iniciais |
-| `Repositories/` | Interfaces e implementações EF Core de acesso aos dados |
-| `Services/` | Regras de negócio e operações assíncronas |
-| `Forms/` | Interface gráfica: catálogo, biblioteca e administração |
+| `PlataformaJogos.WinForms` | Interface gráfica Windows (catálogo, administração, biblioteca, execução simulada) |
+| `PlataformaJogos.Api` | API ASP.NET Core, com Controllers REST para os mesmos recursos |
 
-**Fluxo:** Form → Service → Repository → AppDbContext → SQLite.
+**Ambos usam os Services, Repositories, DTOs e o `AppDbContext` definidos no projeto WinForms**, e acessam o mesmo arquivo SQLite local. A API referencia o projeto WinForms; isso atende à demonstração acadêmica, mas numa evolução futura convém extrair domínio e persistência para uma biblioteca de classes independente da interface gráfica.
 
-### Relacionamentos
+## Executar no Visual Studio 2026
 
-**1:N** — uma `Categoria` possui vários `Jogo`; a chave estrangeira `CategoriaId` fica em `Jogo`.
+Requisitos: Windows, Visual Studio 2026 com desenvolvimento .NET Desktop / ASP.NET Core e SDK .NET 11.
 
-**N:M** — `Usuario` pode possuir vários `Jogo`, e o mesmo jogo pode constar de várias bibliotecas. `BibliotecaItem` é a tabela intermediária com chave composta `(UsuarioId, JogoId)`.
+1. Abra `PlataformaJogos.sln` e restaure os pacotes NuGet.
+2. Para usar o **WinForms**, defina `PlataformaJogos.WinForms` como projeto de inicialização e pressione **F5**.
+3. Para usar a **API**, defina `PlataformaJogos.Api` como projeto de inicialização e pressione **F5**. O perfil HTTP local usa `http://localhost:5275`.
+4. O `Program.cs` de cada projeto aplica migrations pendentes (`Database.Migrate()`) e carrega dados fictícios quando a tabela correspondente está vazia.
 
-### Injeção de dependências
+Também é possível testar no terminal:
 
-O `Program.cs` registra `AppDbContext`, repositórios e `IPlataformaService` usando `AddScoped`. No WinForms, a cada operação do Form é criado um escopo por `IServiceScopeFactory`; diferente do ASP.NET Core, a interface desktop não cria escopos HTTP automaticamente.
+```powershell
+dotnet restore .\PlataformaJogos.sln
+dotnet build .\PlataformaJogos.sln -c Debug
+# API
+dotnet run --project .\PlataformaJogos.Api\PlataformaJogos.Api.csproj --launch-profile http
+# Em outro terminal, para o WinForms:
+dotnet run --project .\PlataformaJogos.WinForms\PlataformaJogos.WinForms.csproj
+```
 
-- **Scoped:** instância compartilhada no mesmo escopo.
-- **Transient:** nova instância em cada resolução.
-- **Singleton:** uma instância para todo o contêiner.
+Em desenvolvimento, o projeto API expõe o **documento OpenAPI** por `MapOpenApi()`, normalmente em `/openapi/v1.json`. **Swagger UI não foi incluído** no ZIP; testes também podem ser realizados pelo arquivo `PlataformaJogos.Api/PlataformaJogos.Api.http` ou por cliente REST.
 
-### Async/Await e Repository
+## Endpoints principais
 
-`JogoRepositoryEf.cs` possui consultas `ToListAsync` e `FirstOrDefaultAsync`; os demais repositórios usam `AnyAsync`, `SaveChangesAsync` etc. O `PlataformaService` depende das interfaces dos repositórios, não do EF Core diretamente.
+| Método | Rota | Função |
+|---|---|---|
+| `GET` | `/api/jogos?busca=&categoriaId=` | Consultar e filtrar o catálogo |
+| `GET` | `/api/jogos/{id}` | Ver detalhes |
+| `POST` | `/api/jogos` | Cadastrar jogo |
+| `PUT` | `/api/jogos/{id}` | Editar jogo |
+| `DELETE` | `/api/jogos/{id}` | Desativar título (exclusão lógica) |
+| `GET/POST` | `/api/categorias` | Listar/criar categorias |
+| `GET/POST` | `/api/usuarios` | Listar/criar usuários de teste |
+| `GET` | `/api/usuarios/{usuarioId}/biblioteca` | Consultar biblioteca |
+| `POST` | `/api/usuarios/{usuarioId}/biblioteca/{jogoId}` | Adicionar jogo |
+| `DELETE` | `/api/usuarios/{usuarioId}/biblioteca/{jogoId}` | Remover jogo |
+| `POST` | `/api/usuarios/{usuarioId}/biblioteca/{jogoId}/jogar` | Registrar execução simulada |
 
-## Como estudar para a P2
+## Arquitetura e conceitos da P2
 
-Leia `docs/CADERNO_P2.md` e execute a sequência de testes em `docs/TESTES_MANUAIS.md`. Durante a apresentação, mostre `Program.cs`, `Repositories/Contratos.cs`, `PlataformaService.cs` e `AppDbContext.cs`.
+```text
+Cliente HTTP -> Controller --\
+                             -> IPlataformaService / PlataformaService
+WinForms UI  -> MainForm ---/             |
+                                            v
+                                 IRepository / RepositoryEf
+                                            |
+                                            v
+                                   AppDbContext (EF Core)
+                                            |
+                                            v
+                                         SQLite
+```
 
-## Limitações
+- **Repository:** contratos em `Repositories/Contratos.cs` e implementações em `*RepositoryEf.cs` isolam acesso aos dados.
+- **Injeção de dependências:** registrada nos arquivos `Program.cs` com `AddScoped` e `AddDbContext`. No WinForms, o escopo é criado por operação da interface.
+- **Async/Await:** consultas e gravações assíncronas com `ToListAsync()`, `FirstOrDefaultAsync()`, `SaveChangesAsync()`.
+- **1:N:** `Categoria` possui muitos `Jogo`, cuja FK é `CategoriaId`.
+- **N:M:** `Usuario` possui muitos `Jogo`, intermediados por `BibliotecaItem`, com chave composta `(UsuarioId, JogoId)`.
 
-Projeto para demonstração acadêmica: não possui autenticação real, pagamentos, loja, API HTTP ou execução de jogos. As capas são armazenadas como URLs textuais.
+O banco SQLite fica em `%LOCALAPPDATA%\PlataformaJogos\plataforma-jogos.db`. Esse arquivo e as pastas de compilação **não devem ser publicados**.
 
-**Validação:** a estrutura foi revisada estaticamente; a compilação WinForms depende do ambiente Windows. Confirme o resultado pela ação **Compilar WinForms no Windows** e/ou pelo Visual Studio antes da apresentação.
+## Guias para a apresentação
+
+- [Guia de Fluxo Atualizado (Controller até o Banco)](docs/GUIA_FLUXO_ATUALIZADO.md): roteiro completo do funcionamento e perguntas da P2.
+- [Caderno da P2](docs/CADERNO_P2.md): entidades, relacionamentos e arquitetura.
+- [Testes manuais](docs/TESTES_MANUAIS.md): roteiro para validar a interface.
+
+### Limitações acadêmicas
+
+A versão atual não implementa autenticação ou autorização real; não deve ser exposta na internet nem usada como serviço de produção. O nome “Jogar” significa **simulação**, não instalação, download ou execução de um jogo real. Não foram realizados testes de compilação neste ambiente Linux; confira a compilação no Visual Studio ou no GitHub Actions.

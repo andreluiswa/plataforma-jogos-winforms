@@ -63,7 +63,7 @@ return await query.OrderBy(x => x.Titulo).ToListAsync();
 - `SaveChangesAsync()` aplica as alterações rastreadas.
 - `Migration.Up()` define o que aplicar no banco; `Down()` define como reverter.
 - `Add-Migration`: gera o código da mudança.
-- `Update-Database`: aplica migrations pendentes. O aplicativo também as aplica na inicialização com `Migrate()`.
+- `Update-Database`: aplica migrations pendentes. O aplicativo também as aplica na inicialização com `MigrateAsync()`.
 
 ## Regras de negócio implementadas
 
